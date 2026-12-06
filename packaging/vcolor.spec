@@ -71,8 +71,8 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleName": "vColor",
             "CFBundleDisplayName": "vColor",
-            "CFBundleShortVersionString": "2.2.0",
-            "CFBundleVersion": "2.2.0",
+            "CFBundleShortVersionString": "2.2.1",
+            "CFBundleVersion": "2.2.1",
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
         },
