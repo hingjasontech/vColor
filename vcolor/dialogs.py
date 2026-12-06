@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtWidgets import (
     QColorDialog,
     QDialog,
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -27,7 +31,9 @@ from .color_utils import (
     parse_color,
     srgb_to_display_p3,
 )
-from .widgets import ColorPreview, ContrastPill
+from .models import Project
+from .palette_formats import EXPORT_FORMATS, ExportFormat
+from .widgets import ColorPreview, ContrastPill, FormatComboBox
 
 
 def run_dialog(dialog: QDialog) -> int:
@@ -423,3 +429,238 @@ class ConfirmDialog(QDialog):
             danger=danger,
         )
         return run_dialog(dialog) == QDialog.DialogCode.Accepted
+
+
+def _default_export_folder() -> Path:
+    location = QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.DownloadLocation
+    )
+    if location:
+        downloads = Path(location)
+        if downloads.is_dir():
+            return downloads
+    return Path.home()
+
+
+class ExportProjectsDialog(QDialog):
+    """Pick projects, a palette format, and a destination folder."""
+
+    def __init__(
+        self,
+        parent: QWidget | None,
+        projects: list[Project],
+        *,
+        initial_folder: Path | None = None,
+        initial_format: str = "json",
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Export projects")
+        self.setModal(True)
+        self.setFixedWidth(560)
+
+        self._projects = list(projects)
+        self._formats = {fmt.id: fmt for fmt in EXPORT_FORMATS}
+        self._format = self._formats.get(initial_format, EXPORT_FORMATS[0])
+        if initial_folder and Path(initial_folder).expanduser().is_dir():
+            folder = Path(initial_folder).expanduser()
+        else:
+            folder = _default_export_folder()
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(26, 24, 26, 22)
+        root.setSpacing(14)
+
+        heading = QLabel("Export projects")
+        heading.setObjectName("DialogTitle")
+        root.addWidget(heading)
+
+        description = QLabel(
+            "Choose projects and a format. Each project is saved as its own "
+            "palette file."
+        )
+        description.setObjectName("DialogBody")
+        description.setWordWrap(True)
+        root.addWidget(description)
+
+        projects_header = QHBoxLayout()
+        projects_header.setSpacing(8)
+        projects_label = QLabel("Projects")
+        projects_label.setObjectName("FieldLabel")
+        projects_header.addWidget(projects_label)
+        projects_header.addStretch(1)
+        select_all = QPushButton("Select all")
+        select_all.setObjectName("LinkButton")
+        select_all.setCursor(Qt.CursorShape.PointingHandCursor)
+        select_all.clicked.connect(lambda: self._set_all(True))
+        projects_header.addWidget(select_all)
+        clear = QPushButton("Clear")
+        clear.setObjectName("LinkButton")
+        clear.setCursor(Qt.CursorShape.PointingHandCursor)
+        clear.clicked.connect(lambda: self._set_all(False))
+        projects_header.addWidget(clear)
+        root.addLayout(projects_header)
+
+        self.project_list = QListWidget()
+        self.project_list.setObjectName("ExportProjectList")
+        self.project_list.setAccessibleName("Projects to export")
+        self.project_list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.project_list.setWordWrap(False)
+        for project in self._projects:
+            color_count = len(project.colors)
+            suffix = f"{color_count} color{'s' if color_count != 1 else ''}"
+            item = QListWidgetItem(f"{project.name}    ·    {suffix}")
+            item.setToolTip(f"{project.name} · {suffix}")
+            item.setData(Qt.ItemDataRole.UserRole, project.id)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            if color_count:
+                item.setCheckState(Qt.CheckState.Checked)
+            else:
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+                item.setCheckState(Qt.CheckState.Unchecked)
+                item.setToolTip("Add at least one color to export this project.")
+            self.project_list.addItem(item)
+        self.project_list.setFixedHeight(
+            max(1, min(len(self._projects), 5)) * 38 + 16
+        )
+        self.project_list.itemChanged.connect(self._update_state)
+        root.addWidget(self.project_list)
+
+        self.summary_label = QLabel()
+        self.summary_label.setObjectName("HintLabel")
+        root.addWidget(self.summary_label)
+
+        format_label = QLabel("Format")
+        format_label.setObjectName("FieldLabel")
+        root.addWidget(format_label)
+
+        self.format_combo = FormatComboBox()
+        self.format_combo.setAccessibleName("Export format")
+        self.format_combo.setFixedWidth(508)
+        for fmt in EXPORT_FORMATS:
+            self.format_combo.addItem(fmt.label, fmt.id)
+        format_index = self.format_combo.findData(self._format.id)
+        if format_index >= 0:
+            self.format_combo.setCurrentIndex(format_index)
+        self.format_combo.currentIndexChanged.connect(self._update_state)
+        root.addWidget(self.format_combo)
+
+        folder_label = QLabel("Folder")
+        folder_label.setObjectName("FieldLabel")
+        root.addWidget(folder_label)
+
+        folder_row = QHBoxLayout()
+        folder_row.setSpacing(10)
+        self.folder_input = QLineEdit(str(folder))
+        self.folder_input.setAccessibleName("Export folder")
+        self.folder_input.setPlaceholderText("Choose an export folder")
+        self.folder_input.textChanged.connect(self._update_state)
+        folder_row.addWidget(self.folder_input, 1)
+        browse = QPushButton("Browse...")
+        browse.setObjectName("SecondaryButton")
+        browse.setCursor(Qt.CursorShape.PointingHandCursor)
+        browse.clicked.connect(self._browse_folder)
+        folder_row.addWidget(browse)
+        root.addLayout(folder_row)
+
+        note = QLabel(
+            "Project names become file names. Existing files are never "
+            "overwritten; duplicates get a numbered name."
+        )
+        note.setObjectName("HintLabel")
+        note.setWordWrap(True)
+        root.addWidget(note)
+
+        self.error_label = QLabel("")
+        self.error_label.setObjectName("ErrorLabel")
+        self.error_label.setVisible(False)
+        root.addWidget(self.error_label)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addStretch(1)
+        cancel = QPushButton("Cancel")
+        cancel.setObjectName("SecondaryButton")
+        cancel.setCursor(Qt.CursorShape.PointingHandCursor)
+        cancel.clicked.connect(self.reject)
+        buttons.addWidget(cancel)
+        self.primary = QPushButton("Export")
+        self.primary.setObjectName("PrimaryButton")
+        self.primary.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.primary.setDefault(True)
+        self.primary.clicked.connect(self._accept_if_valid)
+        buttons.addWidget(self.primary)
+        root.addLayout(buttons)
+
+        self._update_state()
+        self.project_list.setFocus()
+
+    def _set_all(self, checked: bool) -> None:
+        for index in range(self.project_list.count()):
+            item = self.project_list.item(index)
+            if item.flags() & Qt.ItemFlag.ItemIsEnabled:
+                item.setCheckState(
+                    Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+                )
+
+    def _browse_folder(self) -> None:
+        start = self.folder_input.text().strip() or str(_default_export_folder())
+        folder = QFileDialog.getExistingDirectory(
+            self, "Choose export folder", start
+        )
+        if folder:
+            self.folder_input.setText(folder)
+
+    def _selected_items(self) -> list[QListWidgetItem]:
+        return [
+            item
+            for index in range(self.project_list.count())
+            if (item := self.project_list.item(index)).checkState()
+            == Qt.CheckState.Checked
+        ]
+
+    def _update_state(self) -> None:
+        count = len(self._selected_items())
+        self.summary_label.setText(
+            f"{count} project{'s' if count != 1 else ''} selected"
+        )
+        self.primary.setText(
+            f"Export {count} project{'s' if count != 1 else ''}"
+            if count
+            else "Export"
+        )
+        self.primary.setEnabled(
+            count > 0 and bool(self.folder_input.text().strip())
+        )
+        self.error_label.setVisible(False)
+
+    def _accept_if_valid(self) -> None:
+        if not self._selected_items():
+            self.error_label.setText("Select at least one project.")
+            self.error_label.setVisible(True)
+            return
+        folder = self.export_folder()
+        if not folder.is_dir():
+            self.error_label.setText("Choose an existing folder.")
+            self.error_label.setVisible(True)
+            self.folder_input.setFocus()
+            return
+        self.accept()
+
+    def selected_projects(self) -> list[Project]:
+        selected_ids = {
+            str(item.data(Qt.ItemDataRole.UserRole))
+            for item in self._selected_items()
+        }
+        return [
+            project for project in self._projects if project.id in selected_ids
+        ]
+
+    def export_folder(self) -> Path:
+        raw = self.folder_input.text().strip()
+        return Path(raw).expanduser() if raw else _default_export_folder()
+
+    def export_format(self) -> ExportFormat:
+        kind = str(self.format_combo.currentData())
+        return self._formats.get(kind, EXPORT_FORMATS[0])

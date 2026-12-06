@@ -224,6 +224,25 @@ def draw_icon(
         arrow.lineTo(cx, cy + s * 0.12)
         arrow.lineTo(cx + s * 0.16, cy - s * 0.06)
         painter.drawPath(arrow)
+    elif kind == "export":
+        left = cx - s * 0.34
+        right = cx + s * 0.34
+        bottom = cy + s * 0.30
+        path = QPainterPath()
+        path.moveTo(left, cy - s * 0.02)
+        path.lineTo(left, bottom)
+        path.lineTo(right, bottom)
+        path.lineTo(right, cy - s * 0.02)
+        painter.drawPath(path)
+        painter.drawLine(
+            QPointF(cx, cy + s * 0.10),
+            QPointF(cx, cy - s * 0.38),
+        )
+        arrow = QPainterPath()
+        arrow.moveTo(cx - s * 0.16, cy - s * 0.22)
+        arrow.lineTo(cx, cy - s * 0.40)
+        arrow.lineTo(cx + s * 0.16, cy - s * 0.22)
+        painter.drawPath(arrow)
     elif kind == "settings":
         painter.drawEllipse(
             QRectF(cx - s * 0.27, cy - s * 0.27, s * 0.54, s * 0.54)
@@ -458,19 +477,27 @@ class SidebarAction(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        enabled = self.isEnabled()
 
-        if self._selected:
+        if enabled and self._selected:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 24))
             painter.drawRoundedRect(rect, 8, 8)
-        elif self._hover or self.isDown():
+        elif enabled and (self._hover or self.isDown()):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(255, 255, 255, 12 if not self.isDown() else 22))
             painter.drawRoundedRect(rect, 8, 8)
 
-        icon_color = QColor(
-            theme.TEXT if self._hover or self._selected else theme.TEXT_MUTED
-        )
+        if not enabled:
+            icon_color = QColor(theme.TEXT_DIM)
+            text_color = QColor(theme.TEXT_DIM)
+        else:
+            icon_color = QColor(
+                theme.TEXT if self._hover or self._selected else theme.TEXT_MUTED
+            )
+            text_color = QColor(
+                theme.TEXT if self._hover or self._selected else "#D7D7D7"
+            )
         draw_icon(
             painter,
             self.kind,
@@ -484,9 +511,7 @@ class SidebarAction(QAbstractButton):
         text = metrics.elidedText(
             self.text(), Qt.TextElideMode.ElideRight, width
         )
-        painter.setPen(
-            QColor(theme.TEXT if self._hover or self._selected else "#D7D7D7")
-        )
+        painter.setPen(text_color)
         painter.drawText(
             QRectF(34, 0, width, self.height()),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
@@ -892,7 +917,7 @@ class ProjectItem(QFrame):
         rename = menu.addAction("Rename project")
         duplicate = menu.addAction("Duplicate project")
         export = menu.addAction("Export project...")
-        import_action = menu.addAction("Import colors...")
+        import_action = menu.addAction("Import colors into project...")
         menu.addSeparator()
         delete = menu.addAction("Delete project")
         favorite.triggered.connect(

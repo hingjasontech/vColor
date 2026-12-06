@@ -329,6 +329,31 @@ def build_stylesheet(font_family: str = "Inter Variable") -> str:
         font-size: 12px;
     }}
 
+    QListWidget#ExportProjectList {{
+        background: #303030;
+        border: 1px solid #3B3B3B;
+        border-radius: 12px;
+        outline: 0;
+        padding: 6px;
+    }}
+    QListWidget#ExportProjectList::item {{
+        border-radius: 8px;
+        color: {TEXT};
+        min-height: 38px;
+        padding-left: 8px;
+        padding-right: 10px;
+    }}
+    QListWidget#ExportProjectList::item:hover {{
+        background: #383838;
+    }}
+    QListWidget#ExportProjectList::item:selected {{
+        background: #3A3A3A;
+        color: {TEXT};
+    }}
+    QListWidget#ExportProjectList::item:disabled {{
+        color: {TEXT_DIM};
+    }}
+
     QLineEdit {{
         background-color: rgba(255, 255, 255, 10%);
         border: 1px solid transparent;

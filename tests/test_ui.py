@@ -91,6 +91,7 @@ class WindowSmokeTests(unittest.TestCase):
         self.assertEqual(len(self.window.body.findChildren(EmptyState)), 1)
         self.assertFalse(self.window.format_combo.isEnabled())
         self.assertFalse(self.window.add_button.isVisible())
+        self.assertFalse(self.window.export_button.isEnabled())
 
     def test_format_change_updates_rows(self) -> None:
         self.window.format_combo.setCurrentText("RGB")
@@ -379,14 +380,21 @@ class WindowSmokeTests(unittest.TestCase):
         show.assert_called_once()
         self.assertIn("9.9.9", show.call_args.args[0])
 
-    def test_import_button_sits_above_settings(self) -> None:
-        self.assertEqual(self.window.import_button.text(), "Import project")
+    def test_import_and_export_buttons_sit_above_settings(self) -> None:
+        self.assertEqual(self.window.import_button.text(), "Import projects")
         self.assertTrue(self.window.import_button.isVisible())
         self.assertIn("project", self.window.import_button.toolTip().lower())
+        self.assertEqual(self.window.export_button.text(), "Export projects")
+        self.assertTrue(self.window.export_button.isVisible())
+        self.assertIn("project", self.window.export_button.toolTip().lower())
         footer = self.window.import_button.parentWidget()
         layout = footer.layout()
         self.assertLess(
             layout.indexOf(self.window.import_button),
+            layout.indexOf(self.window.export_button),
+        )
+        self.assertLess(
+            layout.indexOf(self.window.export_button),
             layout.indexOf(self.window.settings_button),
         )
 
@@ -495,6 +503,57 @@ class WindowSmokeTests(unittest.TestCase):
             self.window.export_project(self.window.active_project.id)
         self.app.processEvents()
 
+        self.assertEqual(
+            [color.hex for color in import_palette(target)],
+            ["#0a84ff", "#123123"],
+        )
+
+    def test_export_projects_dialog_defaults_to_exportable_projects(self) -> None:
+        from vcolor.dialogs import ExportProjectsDialog
+
+        dialog = ExportProjectsDialog(self.window, self.window.data.projects)
+        self.addCleanup(dialog.deleteLater)
+
+        self.assertEqual(
+            [project.name for project in dialog.selected_projects()],
+            ["Website"],
+        )
+        self.assertEqual(dialog.summary_label.text(), "1 project selected")
+        self.assertEqual(dialog.export_format().id, "json")
+        self.assertTrue(dialog.primary.isEnabled())
+
+        disabled = []
+        for index in range(dialog.project_list.count()):
+            item = dialog.project_list.item(index)
+            if not (item.flags() & Qt.ItemFlag.ItemIsEnabled):
+                disabled.append(item)
+        self.assertEqual(len(disabled), 2)
+
+    def test_export_projects_dialog_clear_disables_export(self) -> None:
+        from vcolor.dialogs import ExportProjectsDialog
+
+        dialog = ExportProjectsDialog(self.window, self.window.data.projects)
+        self.addCleanup(dialog.deleteLater)
+
+        dialog._set_all(False)
+
+        self.assertEqual(dialog.selected_projects(), [])
+        self.assertEqual(dialog.summary_label.text(), "0 projects selected")
+        self.assertFalse(dialog.primary.isEnabled())
+
+    def test_export_projects_handler_writes_selected_projects(self) -> None:
+        from unittest.mock import patch
+
+        self.window._last_export_dir = self.path.parent
+        with patch(
+            "vcolor.dialogs.run_dialog",
+            return_value=QDialog.DialogCode.Accepted,
+        ):
+            self.window.export_projects()
+        self.app.processEvents()
+
+        target = self.path.parent / "Website.json"
+        self.assertTrue(target.is_file())
         self.assertEqual(
             [color.hex for color in import_palette(target)],
             ["#0a84ff", "#123123"],

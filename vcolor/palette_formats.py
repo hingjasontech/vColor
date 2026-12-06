@@ -16,7 +16,7 @@ import json
 import re
 import struct
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -63,6 +63,19 @@ EXPORT_FORMATS: tuple[ExportFormat, ...] = (
 )
 
 DEFAULT_EXPORT_FORMAT = EXPORT_FORMATS[0]
+
+_WINDOWS_RESERVED_NAMES = frozenset(
+    {
+        "con",
+        "prn",
+        "aux",
+        "nul",
+        *(f"com{index}" for index in range(1, 10)),
+        *(f"lpt{index}" for index in range(1, 10)),
+    }
+)
+_INVALID_FILENAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_MAX_EXPORT_STEM_LENGTH = 80
 
 IMPORT_SUFFIXES: frozenset[str] = frozenset(
     {
@@ -179,6 +192,11 @@ def export_filter_string() -> str:
     return ";;".join(fmt.filter for fmt in EXPORT_FORMATS)
 
 
+def export_format_for_id(kind: str) -> ExportFormat | None:
+    kind = _normalize_kind(kind)
+    return next((fmt for fmt in EXPORT_FORMATS if fmt.id == kind), None)
+
+
 def export_format_for_filter(selected: str) -> ExportFormat | None:
     for fmt in EXPORT_FORMATS:
         if selected == fmt.filter:
@@ -254,6 +272,92 @@ def export_palette(project: Project, path: Path, kind: str) -> Path:
         raise ValueError(f"Unsupported export format: {kind}")
     path.write_text(writer(project), encoding="utf-8")
     return path
+
+
+@dataclass(slots=True)
+class BatchExportResult:
+    """Files written by :func:`export_projects`, plus per-project errors."""
+
+    written: list[Path] = field(default_factory=list)
+    failures: list[tuple[str, str]] = field(default_factory=list)
+
+
+def safe_project_stem(name: str, fallback: str = "project") -> str:
+    """Return a cross-platform file-name stem that preserves the project name.
+
+    Project names are free-form, so invalid Windows characters are replaced with
+    spaces rather than stripped. Unicode letters are kept, unlike ``slugify``,
+    so a project named ``Café Noir`` keeps its name when exported.
+    """
+    text = _INVALID_FILENAME_RE.sub(" ", name.strip())
+    text = re.sub(r"\s+", " ", text).strip(" .")
+    if not text:
+        return fallback
+
+    base, dot, extension = text.partition(".")
+    if base.rstrip(" .").casefold() in _WINDOWS_RESERVED_NAMES:
+        base = base.rstrip(" .")
+        text = f"{base}_{dot}{extension}" if dot else f"{base}_"
+
+    text = text[:_MAX_EXPORT_STEM_LENGTH].rstrip(" .")
+    return text or fallback
+
+
+def _unique_export_path(
+    directory: Path,
+    stem: str,
+    suffix: str,
+    used: set[str],
+) -> Path:
+    candidate = f"{stem}{suffix}"
+    index = 2
+    while candidate.casefold() in used or (directory / candidate).exists():
+        candidate = f"{stem}-{index}{suffix}"
+        index += 1
+    used.add(candidate.casefold())
+    return directory / candidate
+
+
+def export_projects(
+    projects: Iterable[Project],
+    directory: str | Path,
+    kind: str,
+) -> BatchExportResult:
+    """Export each project as its own palette file in ``directory``.
+
+    Existing files are never overwritten. Duplicate project names and names
+    already present in the directory receive ``-2``, ``-3``, and so on.
+    Projects without colors are reported as failures because their files could
+    not be imported back into vColor.
+    """
+    fmt = export_format_for_id(kind)
+    if fmt is None:
+        raise ValueError(f"Unsupported export format: {kind}")
+
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    result = BatchExportResult()
+    used: set[str] = set()
+
+    for project in projects:
+        if not project.colors:
+            result.failures.append((project.name, "No colors to export"))
+            continue
+
+        stem = safe_project_stem(project.name)
+        existing_suffix = Path(stem).suffix
+        if export_format_for_suffix(existing_suffix) is not None:
+            stem = stem[: -len(existing_suffix)].rstrip(" .") or "project"
+
+        target = _unique_export_path(directory, stem, fmt.suffix, used)
+        try:
+            export_palette(project, target, fmt.id)
+        except (OSError, ValueError) as exc:
+            result.failures.append((project.name, str(exc)))
+            continue
+        result.written.append(target)
+
+    return result
 
 
 def import_palette(path: Path) -> list[ColorEntry]:

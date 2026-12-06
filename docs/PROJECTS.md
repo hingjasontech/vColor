@@ -74,7 +74,7 @@ are never overwritten.
 
 ## Importing a project
 
-Use **Import project** at the bottom of the sidebar, just above **Settings**,
+Use **Import projects** at the bottom of the sidebar, just above **Settings**,
 and choose one or more palette files. You can also drag palette files onto the
 vColor window. vColor does not watch folders.
 
@@ -86,9 +86,9 @@ vColor window. vColor does not watch folders.
 
 ## Importing colors into a project
 
-Right-click a project in the sidebar and choose **Import colors...**, or press
-`Ctrl/Cmd+I` to import into the active project. This appends colors from any
-supported palette file to that project instead of creating a new one.
+Right-click a project in the sidebar and choose **Import colors into project...**,
+or press `Ctrl/Cmd+I` to import into the active project. This appends colors from
+any supported palette file to that project instead of creating a new one.
 
 ## Exporting a project
 
@@ -101,6 +101,20 @@ selected filter chooses between a hex list and a Coolors link.
 
 Formats that carry color names preserve them. CSV and Coolors links contain
 only hex values, so imported colors get generated names like **Color 1**.
+
+## Exporting multiple projects
+
+Use **Export projects** at the bottom of the sidebar, or press
+`Ctrl/Cmd+Shift+E`. Select the projects to include, choose a format and a
+destination folder, and click **Export**. Each project becomes its own palette
+file in that folder, so the result can be imported again with **Import projects**.
+
+- All projects with colors are selected by default. Projects without colors are
+  disabled because an empty palette file cannot be imported back.
+- Project names become file names. Existing files are never overwritten;
+  duplicates in the same export get `-2`, `-3`, and so on.
+- If some files fail to write, the rest still export and the toast reports how
+  many failed.
 
 ## Licensing
 

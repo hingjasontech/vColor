@@ -21,8 +21,9 @@ class ShortcutAction:
 SHORTCUT_ACTIONS: tuple[ShortcutAction, ...] = (
     ShortcutAction("add_color", "Add color", "Colors", "Ctrl+N"),
     ShortcutAction("new_project", "New project", "Projects", "Ctrl+Shift+N"),
-    ShortcutAction("import_project", "Import project", "Projects", "Ctrl+O"),
+    ShortcutAction("import_project", "Import projects", "Projects", "Ctrl+O"),
     ShortcutAction("export_project", "Export project", "Projects", "Ctrl+E"),
+    ShortcutAction("export_projects", "Export projects", "Projects", "Ctrl+Shift+E"),
     ShortcutAction("import_colors", "Import colors", "Projects", "Ctrl+I"),
     ShortcutAction("open_settings", "Open settings", "Application", "Ctrl+,"),
 )

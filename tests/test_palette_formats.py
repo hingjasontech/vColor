@@ -16,10 +16,12 @@ from vcolor.palette_formats import (
     export_format_for_filter,
     export_format_for_suffix,
     export_palette,
+    export_projects,
     import_palette,
     import_palette_bytes,
     is_supported_palette_file,
     resolve_export_target,
+    safe_project_stem,
 )
 
 
@@ -393,6 +395,67 @@ class PaletteFormatTests(unittest.TestCase):
         self.assertFalse(is_supported_palette_file(Path("theme.png")))
         self.assertIn("*.ase", IMPORT_FILTER)
         self.assertIn("*.coolors", IMPORT_FILTER)
+
+    def test_batch_export_writes_one_file_per_project(self) -> None:
+        sunset = Project(
+            name="Sunset",
+            colors=[ColorEntry(name="Orange", hex="#ff8800")],
+        )
+        directory = self.directory / "batch"
+
+        result = export_projects([self.project, sunset], directory, "json")
+
+        self.assertEqual(result.failures, [])
+        self.assertEqual(
+            [path.name for path in result.written],
+            ["Ocean.json", "Sunset.json"],
+        )
+        self.assertEqual(
+            [color.hex for color in import_palette(directory / "Ocean.json")],
+            ["#0a84ff", "#123123"],
+        )
+
+    def test_batch_export_numbers_duplicates_and_existing_files(self) -> None:
+        directory = self.directory / "batch"
+        directory.mkdir()
+        (directory / "Ocean.json").write_text("[]", encoding="utf-8")
+        duplicate = Project(
+            name="Ocean",
+            colors=[ColorEntry(name="Blue", hex="#0a84ff")],
+        )
+
+        result = export_projects([self.project, duplicate], directory, "json")
+
+        self.assertEqual(
+            [path.name for path in result.written],
+            ["Ocean-2.json", "Ocean-3.json"],
+        )
+
+    def test_batch_export_keeps_unicode_names_and_strips_palette_suffixes(self) -> None:
+        project = Project(
+            name="Café: Noir/2026.json",
+            colors=[ColorEntry(name="Coffee", hex="#6f4e37")],
+        )
+
+        result = export_projects([project], self.directory, "json")
+
+        self.assertEqual([path.name for path in result.written], ["Café Noir 2026.json"])
+
+    def test_batch_export_reports_projects_without_colors(self) -> None:
+        result = export_projects(
+            [Project(name="Empty")], self.directory, "json"
+        )
+
+        self.assertEqual(result.written, [])
+        self.assertEqual(
+            result.failures, [("Empty", "No colors to export")]
+        )
+
+    def test_safe_project_stem_handles_invalid_and_reserved_names(self) -> None:
+        self.assertEqual(safe_project_stem("Café: Noir/2026?"), "Café Noir 2026")
+        self.assertEqual(safe_project_stem("CON"), "CON_")
+        self.assertEqual(safe_project_stem("PRN .txt"), "PRN_.txt")
+        self.assertEqual(safe_project_stem(" ... "), "project")
 
 
 if __name__ == "__main__":

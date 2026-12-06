@@ -59,7 +59,9 @@ uv run python -m vcolor    # equivalent entry point
   with a toast. Undo removes the imported projects.
 - `vcolor/palette_formats.py` detects, parses, and writes all supported palette
   formats. `vcolor/project_files.py` handles file-name project naming and
-  duplicate-name resolution.
+  duplicate-name resolution. Batch export lives in
+  `palette_formats.export_projects`: one palette file per project in a chosen
+  folder, with existing names numbered instead of overwritten.
 - UI is custom-painted Qt widgets (`widgets.py`, `dialogs.py`,
   `settings_page.py`, `shortcuts_page.py`) with runtime tokens and accent colors
   in `theme.py`; `system_accent.py` detects the OS accent.
@@ -75,10 +77,10 @@ uv run python -m vcolor    # equivalent entry point
 A vColor project is a name plus a list of colors. The project name always comes
 from the palette file's stem, so files stay interchangeable with Coolors, GIMP,
 Inkscape, Adobe apps, and codebases. Users import files explicitly with
-**Import project** in the sidebar, by dragging them onto the window, or with a
-project's **Import colors** action. The app does not watch folders. Every valid
-file becomes a new project; existing projects are never overwritten. Invalid
-files are rejected with a notification.
+**Import projects** in the sidebar, by dragging them onto the window, or with a
+project's **Import colors into project** action. The app does not watch folders.
+Every valid file becomes a new project; existing projects are never overwritten.
+Invalid files are rejected with a notification.
 
 Write the file somewhere the user can reach (the workspace, downloads, or a path
 they choose). Never write into the vColor application data directory, and never
@@ -126,7 +128,7 @@ Canonical JSON export:
    and intended order, and note the license and source URL.
 2. **Write a palette file** in a supported format, using the theme name as the
    file name, and tell the user which file to import.
-3. **Ask the user to import it** with **Import project** or by dragging it onto
+3. **Ask the user to import it** with **Import projects** or by dragging it onto
    the window.
 4. **Verify** that the file is valid for its format and contains at least one
    `#rrggbb` color.

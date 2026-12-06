@@ -39,6 +39,7 @@ from .palette_formats import (
     IMPORT_FILTER,
     export_filter_string,
     export_palette,
+    export_projects as export_project_batch,
     import_palette,
     is_supported_palette_file,
     resolve_export_target,
@@ -95,6 +96,8 @@ class MainWindow(QMainWindow):
         self._manual_update_check = False
         self._shortcut_objects: dict[str, QShortcut] = {}
         self._shortcuts_return_page: QWidget | None = None
+        self._last_export_dir: Path | None = None
+        self._last_export_format = "json"
 
         self.setWindowTitle("vColor")
         self.setMinimumSize(QSize(980, 640))
@@ -204,10 +207,19 @@ class MainWindow(QMainWindow):
         footer_layout.setContentsMargins(0, 0, 0, 0)
         footer_layout.setSpacing(2)
 
-        self.import_button = SidebarAction("import", "Import project")
-        self.import_button.setToolTip("Import a palette file as a new project (Ctrl+O)")
+        self.import_button = SidebarAction("import", "Import projects")
+        self.import_button.setToolTip(
+            "Import one or more palette files as projects (Ctrl+O)"
+        )
         self.import_button.clicked.connect(self.import_project)
         footer_layout.addWidget(self.import_button)
+
+        self.export_button = SidebarAction("export", "Export projects")
+        self.export_button.setToolTip(
+            "Export one or more projects to a folder (Ctrl+Shift+E)"
+        )
+        self.export_button.clicked.connect(self.export_projects)
+        footer_layout.addWidget(self.export_button)
 
         self.settings_button = SidebarAction("settings", "Settings")
         self.settings_button.setToolTip("Open settings")
@@ -328,6 +340,7 @@ class MainWindow(QMainWindow):
             "new_project": self.new_project,
             "import_project": self.import_project,
             "export_project": self.export_active_project,
+            "export_projects": self.export_projects,
             "import_colors": self.import_active_project,
             "open_settings": self.show_settings_page,
         }
@@ -359,7 +372,10 @@ class MainWindow(QMainWindow):
             f"Create a new project{hint('new_project')}"
         )
         self.import_button.setToolTip(
-            f"Import a palette file as a new project{hint('import_project')}"
+            f"Import one or more palette files as projects{hint('import_project')}"
+        )
+        self.export_button.setToolTip(
+            f"Export one or more projects to a folder{hint('export_projects')}"
         )
         self.settings_button.setToolTip(f"Open settings{hint('open_settings')}")
 
@@ -417,7 +433,7 @@ class MainWindow(QMainWindow):
         self.show_projects_page()
         paths, _ = QFileDialog.getOpenFileNames(
             self,
-            "Import project",
+            "Import projects",
             "",
             IMPORT_FILTER,
         )
@@ -679,6 +695,9 @@ class MainWindow(QMainWindow):
             empty.setStyleSheet(f"color: {theme.TEXT_DIM}; font-size: 13px; padding: 16px;")
             self.project_list_layout.addWidget(empty)
 
+        self.export_button.setEnabled(
+            any(project.colors for project in self.data.projects)
+        )
         self.project_list_layout.addStretch(1)
 
     def select_project(self, project_id: str) -> None:
@@ -744,7 +763,7 @@ class MainWindow(QMainWindow):
         if not self.data.projects:
             state = EmptyState(
                 "No projects yet",
-                "Create your first project, or import a palette file.",
+                "Create your first project, or import palette files.",
                 "Create project",
             )
             state.actionTriggered.connect(self.new_project)
@@ -1077,6 +1096,68 @@ class MainWindow(QMainWindow):
             return
         self.toast.show_message(f"Exported {path_obj.name}")
 
+    def export_projects(self) -> None:
+        from .dialogs import ExportProjectsDialog, run_dialog
+
+        self.show_projects_page()
+        if not any(project.colors for project in self.data.projects):
+            self.toast.show_message(
+                "There are no projects with colors to export",
+                kind="error",
+                duration=4000,
+            )
+            return
+
+        dialog = ExportProjectsDialog(
+            self,
+            self.data.projects,
+            initial_folder=self._last_export_dir,
+            initial_format=self._last_export_format,
+        )
+        if run_dialog(dialog) != ExportProjectsDialog.DialogCode.Accepted:
+            return
+
+        projects = dialog.selected_projects()
+        if not projects:
+            return
+        folder = dialog.export_folder()
+        fmt = dialog.export_format()
+        self._last_export_dir = folder
+        self._last_export_format = fmt.id
+
+        try:
+            result = export_project_batch(projects, folder, fmt.id)
+        except (OSError, ValueError) as exc:
+            self.toast.show_message(
+                f"Export failed: {exc}", kind="error", duration=5000
+            )
+            return
+
+        if result.written:
+            count = len(result.written)
+            message = f"Exported {count} project{'s' if count != 1 else ''}"
+            if result.failures:
+                message += f" · {len(result.failures)} failed"
+            self.toast.show_message(
+                message,
+                action_label="Open folder",
+                action=lambda: QDesktopServices.openUrl(
+                    QUrl.fromLocalFile(str(folder))
+                ),
+                duration=5200,
+                kind="error" if result.failures else "check",
+            )
+            return
+
+        detail = (
+            result.failures[0][1]
+            if result.failures
+            else "No files were written."
+        )
+        self.toast.show_message(
+            f"Export failed: {detail}", kind="error", duration=5000
+        )
+
     def import_active_project(self) -> None:
         self.show_projects_page()
         if self.active_project:
@@ -1088,7 +1169,7 @@ class MainWindow(QMainWindow):
             return
         path, _ = QFileDialog.getOpenFileName(
             self,
-            "Import colors",
+            "Import colors into project",
             "",
             IMPORT_FILTER,
         )

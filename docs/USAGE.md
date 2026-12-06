@@ -19,11 +19,12 @@
 - Accent color that follows your operating system by default, with a custom
   color picker in Settings.
 - Automatic saving with atomic JSON writes — no Save button needed.
-- Import a project from JSON, CSS/SCSS, Tailwind, XML, SVG, ASE, GPL, CSV, TXT,
-  or a Coolors link with **Import project**.
+- Import one or more projects from JSON, CSS/SCSS, Tailwind, XML, SVG, ASE,
+  GPL, CSV, TXT, or a Coolors link with **Import projects**.
 - Import colors from any supported palette file into an existing project.
-- Export projects as JSON, CSS/SCSS variables, Tailwind config, XML, SVG, ASE,
+- Export a project as JSON, CSS/SCSS variables, Tailwind config, XML, SVG, ASE,
   GPL, CSV, a hex list, or a Coolors link.
+- Export several projects at once to a folder, one palette file per project.
 - Drag one or more palette files onto the window to add them as projects.
 - No built-in theme catalog: ask your AI assistant for a theme, or supply the
   official colors yourself.
@@ -93,8 +94,9 @@ Under **About**, **Open GitHub** opens
 | --- | --- |
 | New color | `Ctrl/Cmd+N` |
 | New project | `Ctrl/Cmd+Shift+N` |
-| Import palette file | `Ctrl/Cmd+O` |
+| Import projects | `Ctrl/Cmd+O` |
 | Export active project | `Ctrl/Cmd+E` |
+| Export projects to a folder | `Ctrl/Cmd+Shift+E` |
 | Import colors into active project | `Ctrl/Cmd+I` |
 | Open settings | `Ctrl/Cmd+,` |
 
@@ -117,7 +119,7 @@ theme using vColor.” The assistant should use the instructions in this
 repository's [AGENTS.md](../AGENTS.md) and write a palette file in a supported
 format.
 
-Then import it with **Import project** at the bottom of the sidebar, or drag the
+Then import it with **Import projects** at the bottom of the sidebar, or drag the
 file onto the vColor window. The project name comes from the file name. Duplicate
 names are added as numbered copies, and a toast offers **Undo** after an import.
 
