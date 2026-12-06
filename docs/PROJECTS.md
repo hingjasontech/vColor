@@ -2,8 +2,8 @@
 
 A vColor project is a named group of colors. It is not tied to a document
 format: vColor imports and exports the same palette formats that other design
-tools use, so a project can move between vColor, Coolors, GIMP, Inkscape,
-Adobe apps, and codebases without a conversion step.
+tools use, so a project can move between vColor, GIMP, Inkscape, Adobe apps,
+and codebases without a conversion step.
 
 The project name comes from the file name. Importing `catppuccin-mocha.css`
 creates a project called **Catppuccin Mocha**. File metadata such as
@@ -18,16 +18,15 @@ write a palette file, and import it. Coding agents can follow the recipes in
 
 | Format | Import | Export | Notes |
 | --- | --- | --- | --- |
-| JSON | Yes | Yes | Coolors array, object, or extended array; also generic JSON. |
+| JSON | Yes | Yes | Array, object, or extended array; also generic JSON. |
 | CSS / SCSS | Yes | Yes | Custom properties (`--name`) and SCSS variables (`$name`). |
 | Tailwind config | Yes | Yes | Exports a v3 `theme.extend.colors` mapping; flattens shades on import. |
 | XML | Yes | Yes | Reads color elements and `name`/`hex`/`r`/`g`/`b` attributes. |
 | SVG | Yes | Yes | Exports a labeled swatch sheet; ignores text colors on import. |
 | ASE | Yes | Yes | Adobe Swatch Exchange. Imports RGB, CMYK, LAB, and Gray. |
 | GPL | Yes | Yes | GIMP palette. |
-| CSV | Yes | Yes | Flat comma-separated hex, matching Coolors. |
+| CSV | Yes | Yes | Flat comma-separated hex values. |
 | TXT | Yes | Yes | Plain hex values, or `#rrggbb<TAB>Name` when names exist. |
-| Coolors link | Yes | Yes | `https://coolors.co/...` palette URLs. |
 
 PDF and PNG are not supported because they cannot be imported back into a
 palette.
@@ -43,7 +42,7 @@ Exports use an array of objects:
 ]
 ```
 
-The reader also accepts the shapes Coolors produces:
+The reader also accepts these common shapes:
 
 - an array of `{"name", "hex"}` objects, with extra fields ignored;
 - an array of hex strings;
@@ -96,11 +95,10 @@ Right-click a project and choose **Export project...**, or press `Ctrl/Cmd+E`
 to export the active project. Pick a format in the save dialog. The extension
 you type selects the format when it is recognized, so `theme.ase` exports ASE
 even if the JSON filter is selected. If you omit the extension, vColor appends
-the selected format's extension. Both plain text formats use `.txt`, so the
-selected filter chooses between a hex list and a Coolors link.
+the selected format's extension.
 
-Formats that carry color names preserve them. CSV and Coolors links contain
-only hex values, so imported colors get generated names like **Color 1**.
+Formats that carry color names preserve them. CSV contains only hex values, so
+imported colors get generated names like **Color 1**.
 
 ## Exporting multiple projects
 

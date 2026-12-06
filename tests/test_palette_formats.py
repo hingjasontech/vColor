@@ -14,6 +14,7 @@ from vcolor.palette_formats import (
     IMPORT_FILTER,
     export_filter_string,
     export_format_for_filter,
+    export_format_for_id,
     export_format_for_suffix,
     export_palette,
     export_projects,
@@ -71,7 +72,7 @@ class PaletteFormatTests(unittest.TestCase):
         named = {
             fmt.id
             for fmt in EXPORT_FORMATS
-            if fmt.id not in {"csv", "coolors"}
+            if fmt.id != "csv"
         }
         for fmt in EXPORT_FORMATS:
             with self.subTest(fmt=fmt.id):
@@ -165,8 +166,8 @@ class PaletteFormatTests(unittest.TestCase):
             [("Ocean Blue", "#0a84ff"), ("Ink", "#003300")],
         )
 
-    def test_csv_accepts_bare_coolors_hex_and_named_rows(self) -> None:
-        bare = self.write("coolors.csv", "0a84ff,123123,abc")
+    def test_csv_accepts_bare_hex_and_named_rows(self) -> None:
+        bare = self.write("palette.csv", "0a84ff,123123,abc")
         self.assertEqual(
             [color.hex for color in import_palette(bare)],
             ["#0a84ff", "#123123", "#aabbcc"],
@@ -319,14 +320,17 @@ class PaletteFormatTests(unittest.TestCase):
             [("Ocean Blue", "#0a84ff"), ("Ink", "#123123")],
         )
 
-    def test_coolors_link_import(self) -> None:
+    def test_coolors_links_are_rejected(self) -> None:
         path = self.write(
             "palette.txt", "https://coolors.co/0a84ff-123123-abc\n"
         )
-        self.assertEqual(
-            [color.hex for color in import_palette(path)],
-            ["#0a84ff", "#123123", "#aabbcc"],
-        )
+        with self.assertRaisesRegex(ValueError, "No colors"):
+            import_palette(path)
+        self.assertFalse(is_supported_palette_file(Path("palette.coolors")))
+        self.assertFalse(is_supported_palette_file(Path("palette.url")))
+        self.assertIsNone(export_format_for_id("coolors"))
+        self.assertIsNone(export_format_for_suffix(".coolors"))
+        self.assertNotIn("Coolors link", export_filter_string())
 
     def test_empty_and_invalid_files_are_rejected(self) -> None:
         for name, text in {
@@ -373,11 +377,6 @@ class PaletteFormatTests(unittest.TestCase):
         self.assertEqual(fmt.id, "ase")
 
         path, fmt = resolve_export_target(
-            self.directory / "brand.txt", "Coolors link (*.txt)"
-        )
-        self.assertEqual(fmt.id, "coolors")
-
-        path, fmt = resolve_export_target(
             self.directory / "brand.txt", "Hex list (*.txt)"
         )
         self.assertEqual(fmt.id, "txt")
@@ -394,7 +393,8 @@ class PaletteFormatTests(unittest.TestCase):
                 self.assertTrue(is_supported_palette_file(Path(f"theme{suffix}")))
         self.assertFalse(is_supported_palette_file(Path("theme.png")))
         self.assertIn("*.ase", IMPORT_FILTER)
-        self.assertIn("*.coolors", IMPORT_FILTER)
+        self.assertNotIn("*.coolors", IMPORT_FILTER)
+        self.assertNotIn("*.url", IMPORT_FILTER)
 
     def test_batch_export_writes_one_file_per_project(self) -> None:
         sunset = Project(

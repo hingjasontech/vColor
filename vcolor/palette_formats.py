@@ -2,10 +2,10 @@
 
 vColor treats a palette file as a list of colors, not as a project document.
 The project name always comes from the file name, so the file formats stay
-interchangeable with tools such as Coolors, GIMP, Inkscape, and Adobe apps.
+interchangeable with tools such as GIMP, Inkscape, and Adobe apps.
 
-Supported formats: Coolors links, CSS/SCSS variables, JSON, CSV, plain text,
-XML, SVG, Adobe Swatch Exchange (ASE), Tailwind configs, and GIMP palettes.
+Supported formats: CSS/SCSS variables, JSON, CSV, plain text, XML, SVG,
+Adobe Swatch Exchange (ASE), Tailwind configs, and GIMP palettes.
 """
 
 from __future__ import annotations
@@ -59,7 +59,6 @@ EXPORT_FORMATS: tuple[ExportFormat, ...] = (
     ExportFormat("gpl", "GIMP palette", ".gpl"),
     ExportFormat("csv", "CSV palette", ".csv"),
     ExportFormat("txt", "Hex list", ".txt"),
-    ExportFormat("coolors", "Coolors link", ".txt"),
 )
 
 DEFAULT_EXPORT_FORMAT = EXPORT_FORMATS[0]
@@ -98,15 +97,13 @@ IMPORT_SUFFIXES: frozenset[str] = frozenset(
         ".gpl",
         ".hex",
         ".colors",
-        ".url",
-        ".coolors",
     }
 )
 
 IMPORT_FILTER = (
     "Palette files (*.json *.css *.scss *.sass *.less *.styl *.txt *.text "
-    "*.csv *.xml *.svg *.ase *.js *.cjs *.mjs *.ts *.gpl *.hex *.colors "
-    "*.url *.coolors);;All files (*)"
+    "*.csv *.xml *.svg *.ase *.js *.cjs *.mjs *.ts *.gpl *.hex *.colors)"
+    ";;All files (*)"
 )
 
 _SVG_NS = "http://www.w3.org/2000/svg"
@@ -125,11 +122,6 @@ _VAR_DECL_RE = re.compile(
 )
 _CSS_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 _CSS_LINE_COMMENT_RE = re.compile(r"(?m)^\s*//.*$")
-_COOLORS_URL_RE = re.compile(
-    r"(?:https?://)?(?:www\.)?coolors\.co/(?:palette/)?"
-    r"(?P<tokens>[0-9a-fA-F]{3,6}(?:-[0-9a-fA-F]{3,6})*)",
-    re.IGNORECASE,
-)
 _HEADER_WORDS = {
     "name",
     "color",
@@ -157,9 +149,6 @@ _HEADER_WORDS = {
 }
 
 _KIND_ALIASES = {
-    "coolors-url": "coolors",
-    "coolors_link": "coolors",
-    "url": "coolors",
     "hex": "txt",
     "text": "txt",
     "tailwindcss": "tailwind",
@@ -183,8 +172,6 @@ _SUFFIX_ALIASES = {
     ".hex": "txt",
     ".text": "txt",
     ".colors": "txt",
-    ".url": "coolors",
-    ".coolors": "coolors",
 }
 
 
@@ -227,8 +214,7 @@ def resolve_export_target(
     """Resolve the output path and format chosen in a save dialog.
 
     A recognized suffix wins, so typing ``theme.ase`` exports ASE even when the
-    JSON filter is selected. Both plain text formats use ``.txt``, so the chosen
-    filter decides between them. When no suffix is typed, the selected format's
+    JSON filter is selected. When no suffix is typed, the selected format's
     suffix is appended.
     """
     path = Path(path)
@@ -240,8 +226,6 @@ def resolve_export_target(
     fmt = export_format_for_suffix(suffix)
     if fmt is None:
         return path.with_name(path.name + selected.suffix), selected
-    if suffix == ".txt" and selected.suffix == ".txt":
-        return path, selected
     return path, fmt
 
 
@@ -265,7 +249,6 @@ def export_palette(project: Project, path: Path, kind: str) -> Path:
         "gpl": _to_gpl,
         "csv": _to_csv,
         "txt": _to_txt,
-        "coolors": _to_coolors,
     }
     writer = writers.get(kind)
     if writer is None:
@@ -414,8 +397,6 @@ def _detect_kind(suffix: str, text: str) -> str:
         if re.search(r"<svg\b", text, re.IGNORECASE):
             return "svg"
         return "xml"
-    if "coolors.co/" in text.casefold():
-        return "coolors"
     if text.startswith("GIMP Palette"):
         return "gpl"
     if re.search(r"\bcolors\s*:\s*\{", text) or (
@@ -441,7 +422,6 @@ def _parse_by_kind(kind: str, text: str) -> list[ColorEntry]:
         "gpl": _parse_gpl,
         "csv": _parse_csv,
         "txt": _parse_text,
-        "coolors": _parse_coolors,
     }
     parser = parsers.get(kind)
     if parser is None:
@@ -773,10 +753,6 @@ def _is_header_row(row: list[str]) -> bool:
 
 
 def _parse_text(text: str) -> list[ColorEntry]:
-    if "coolors.co/" in text.casefold():
-        colors = _parse_coolors(text)
-        if colors:
-            return colors
     if _VAR_DECL_RE.search(text):
         colors = _parse_css(text)
         if colors:
@@ -826,21 +802,6 @@ def _parse_text(text: str) -> list[ColorEntry]:
     return colors
 
 
-def _parse_coolors(text: str) -> list[ColorEntry]:
-    colors: list[ColorEntry] = []
-    seen: set[str] = set()
-    for match in _COOLORS_URL_RE.finditer(text):
-        for index, token in enumerate(match.group("tokens").split("-"), start=1):
-            if not re.fullmatch(r"[0-9a-fA-F]{3}|[0-9a-fA-F]{6}", token):
-                continue
-            value = normalize_hex(token)
-            if value in seen:
-                continue
-            seen.add(value)
-            colors.append(ColorEntry(name=f"Color {len(colors) + 1}", hex=value))
-    return colors
-
-
 def _to_csv(project: Project) -> str:
     return ",".join(color.hex.lstrip("#") for color in project.colors) + "\n"
 
@@ -853,11 +814,6 @@ def _to_txt(project: Project) -> str:
         else:
             lines.append(color.hex)
     return "\n".join(lines) + ("\n" if lines else "")
-
-
-def _to_coolors(project: Project) -> str:
-    tokens = "-".join(color.hex.lstrip("#") for color in project.colors)
-    return f"https://coolors.co/{tokens}\n"
 
 
 # ------------------------------------------------------------------------ XML

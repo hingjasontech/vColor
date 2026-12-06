@@ -75,7 +75,7 @@ uv run python -m vcolor    # equivalent entry point
 ## Palette files
 
 A vColor project is a name plus a list of colors. The project name always comes
-from the palette file's stem, so files stay interchangeable with Coolors, GIMP,
+from the palette file's stem, so files stay interchangeable with GIMP,
 Inkscape, Adobe apps, and codebases. Users import files explicitly with
 **Import projects** in the sidebar, by dragging them onto the window, or with a
 project's **Import colors into project** action. The app does not watch folders.
@@ -88,7 +88,6 @@ create `AGENTS.md`, schema files, or inbox folders there.
 
 Supported formats for both import and export:
 
-- Coolors links (`https://coolors.co/...`)
 - CSS and SCSS variables
 - JSON
 - CSV and plain text hex lists
@@ -108,8 +107,8 @@ Canonical JSON export:
 ```
 
 - Write `colors` as an array of `{"name", "hex"}` objects. The reader also
-  accepts a name-to-hex object, an array of hex strings, extended Coolors-style
-  arrays, and a `{"colors": [...]}` wrapper.
+  accepts a name-to-hex object, an array of hex strings, extended arrays with
+  `hex`/`value` fields, and a `{"colors": [...]}` wrapper.
 - Do not add `format`, `version`, `id`, `description`, `source`, `license`, or
   `tags` fields. vColor stores only project names, colors, and app settings.
 - The old custom `vcolor.palette` JSON document is no longer supported and is

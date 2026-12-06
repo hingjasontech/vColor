@@ -20,10 +20,10 @@
   color picker in Settings.
 - Automatic saving with atomic JSON writes — no Save button needed.
 - Import one or more projects from JSON, CSS/SCSS, Tailwind, XML, SVG, ASE,
-  GPL, CSV, TXT, or a Coolors link with **Import projects**.
+  GPL, CSV, or TXT with **Import projects**.
 - Import colors from any supported palette file into an existing project.
 - Export a project as JSON, CSS/SCSS variables, Tailwind config, XML, SVG, ASE,
-  GPL, CSV, a hex list, or a Coolors link.
+  GPL, CSV, or a hex list.
 - Export several projects at once to a folder, one palette file per project.
 - Drag one or more palette files onto the window to add them as projects.
 - No built-in theme catalog: ask your AI assistant for a theme, or supply the
