@@ -37,8 +37,8 @@ def build_page_header(title: str, back_tooltip: str) -> tuple[QWidget, IconButto
         "arrow-left",
         size=36,
         icon_size=18,
-        color=theme.TEXT_MUTED,
-        hover_color=theme.TEXT,
+        color="text_muted",
+        hover_color="text",
     )
     back_button.setToolTip(back_tooltip)
     back_button.setAccessibleName(back_tooltip)
@@ -107,9 +107,9 @@ class Switch(QAbstractButton):
         if self.isChecked():
             color = QColor(theme.ACCENT_HOVER if self._hover else theme.ACCENT)
         elif self._hover:
-            color = QColor(255, 255, 255, 48)
+            color = QColor(theme.SWITCH_OFF_HOVER)
         else:
-            color = QColor(255, 255, 255, 32)
+            color = QColor(theme.SWITCH_OFF)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(color)
@@ -117,7 +117,7 @@ class Switch(QAbstractButton):
 
         knob = self.height() - 8
         x = track.right() - knob - 2 if self.isChecked() else track.left() + 2
-        painter.setBrush(QColor("#FFFFFF"))
+        painter.setBrush(QColor(theme.SWITCH_KNOB))
         painter.drawEllipse(QRectF(x, (self.height() - knob) / 2.0, knob, knob))
 
         if self.hasFocus():
@@ -154,7 +154,7 @@ class AccentColorButton(QAbstractButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         rect = QRectF(self.rect()).adjusted(4, 4, -4, -4)
-        painter.setPen(QPen(QColor(255, 255, 255, 46), 1.2))
+        painter.setPen(QPen(QColor(theme.SWATCH_BORDER), 1.2))
         painter.setBrush(self._color)
         painter.drawEllipse(rect)
 
@@ -255,7 +255,7 @@ class SettingsRow(QWidget):
             painter = QPainter(self)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 12))
+            painter.setBrush(QColor(theme.CARD_ROW_HOVER))
             rect = QRectF(self.rect())
             radius = 0.0
             if self._first and self._last:
@@ -321,6 +321,7 @@ class SettingsPage(QWidget):
 
     backRequested = Signal()
     formatChanged = Signal(str)
+    themeModeChanged = Signal(str)
     showHexHashChanged = Signal(bool)
     systemAccentChanged = Signal(bool)
     accentColorChanged = Signal(str)
@@ -382,6 +383,22 @@ class SettingsPage(QWidget):
     def _build_appearance_group(self) -> SettingsGroup:
         group = SettingsGroup("Appearance")
 
+        self.theme_combo = FormatComboBox()
+        self.theme_combo.setFixedWidth(192)
+        self.theme_combo.addItems(
+            [theme.THEME_LABELS[mode] for mode in theme.THEME_MODES]
+        )
+        self.theme_combo.setAccessibleName("Theme")
+        self.theme_combo.setToolTip("Choose System, Light, or Dark appearance")
+        self.theme_combo.currentTextChanged.connect(self._theme_text_changed)
+        group.add_row(
+            SettingsRow(
+                "Theme",
+                "System follows your operating system appearance.",
+                self.theme_combo,
+            )
+        )
+
         self.system_accent_switch = Switch()
         self.system_accent_switch.setAccessibleName("Follow the system accent color")
         self.system_accent_switch.toggled.connect(self.systemAccentChanged.emit)
@@ -402,8 +419,8 @@ class SettingsPage(QWidget):
             "reset",
             size=30,
             icon_size=17,
-            color=theme.TEXT_MUTED,
-            hover_color=theme.TEXT,
+            color="text_muted",
+            hover_color="text",
         )
         self.reset_accent_button.setToolTip("Reset to default blue")
         self.reset_accent_button.setAccessibleName(
@@ -522,6 +539,17 @@ class SettingsPage(QWidget):
         )
         return group
 
+    def _theme_text_changed(self, label: str) -> None:
+        for mode, mode_label in theme.THEME_LABELS.items():
+            if mode_label == label:
+                self.themeModeChanged.emit(mode)
+                return
+
+    def set_theme_mode(self, mode: str) -> None:
+        label = theme.THEME_LABELS.get(theme.normalize_mode(mode), "System")
+        with QSignalBlocker(self.theme_combo):
+            self.theme_combo.setCurrentText(label)
+
     def _choose_accent_color(self) -> None:
         from .dialogs import run_dialog
 
@@ -586,11 +614,13 @@ class SettingsPage(QWidget):
         show_hex_hash: bool,
         use_system_accent: bool,
         accent_color: str,
+        theme_mode: str = theme.DEFAULT_THEME_MODE,
         update_check: bool,
         version: str | None = None,
     ) -> None:
         self.set_format(display_format)
         self.set_show_hex_hash(show_hex_hash)
+        self.set_theme_mode(theme_mode)
         self.set_accent(use_system_accent, accent_color)
         self.set_update_check(update_check)
         if version is not None:

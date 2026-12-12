@@ -353,7 +353,7 @@ class StarButton(QAbstractButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         if self._hover:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 18))
+            painter.setBrush(QColor(theme.ICON_HOVER_BG))
             painter.drawEllipse(self.rect().adjusted(1, 1, -1, -1))
 
         if self._favorite:
@@ -387,17 +387,17 @@ class IconButton(QAbstractButton):
         *,
         size: int = 36,
         icon_size: int = 18,
-        color: str = theme.TEXT_MUTED,
+        color: str = "text_muted",
         hover_color: str | None = None,
-        hover_background: str = "#14FFFFFF",
+        hover_background: str = "icon_hover_bg",
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.kind = kind
         self.icon_size = icon_size
-        self.color = QColor(color)
-        self.hover_color = QColor(hover_color or theme.TEXT)
-        self.hover_background = QColor(hover_background)
+        self.color = color
+        self.hover_color = hover_color or "text"
+        self.hover_background = hover_background
         self._hover = False
         self.setFixedSize(size, size)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -420,10 +420,11 @@ class IconButton(QAbstractButton):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         if self._hover and self.isEnabled():
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(self.hover_background)
+            painter.setBrush(theme.resolve_color(self.hover_background))
             painter.drawEllipse(self.rect().adjusted(1, 1, -1, -1))
 
         color = self.hover_color if self._hover and self.isEnabled() else self.color
+        color = theme.resolve_color(color)
         if not self.isEnabled():
             color = QColor(theme.TEXT_DIM)
         icon_rect = QRectF(
@@ -481,11 +482,17 @@ class SidebarAction(QAbstractButton):
 
         if enabled and self._selected:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 24))
+            painter.setBrush(QColor(theme.SIDEBAR_ITEM_SELECTED))
             painter.drawRoundedRect(rect, 8, 8)
         elif enabled and (self._hover or self.isDown()):
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 12 if not self.isDown() else 22))
+            painter.setBrush(
+                QColor(
+                    theme.SIDEBAR_ITEM_PRESSED
+                    if self.isDown()
+                    else theme.SIDEBAR_ITEM_HOVER
+                )
+            )
             painter.drawRoundedRect(rect, 8, 8)
 
         if not enabled:
@@ -496,7 +503,7 @@ class SidebarAction(QAbstractButton):
                 theme.TEXT if self._hover or self._selected else theme.TEXT_MUTED
             )
             text_color = QColor(
-                theme.TEXT if self._hover or self._selected else "#D7D7D7"
+                theme.TEXT if self._hover or self._selected else theme.TEXT_SOFT
             )
         draw_icon(
             painter,
@@ -541,7 +548,7 @@ class ColorSwatch(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
-        painter.setPen(QPen(QColor(255, 255, 255, 34), 1.0))
+        painter.setPen(QPen(QColor(theme.SWATCH_BORDER), 1.0))
         painter.setBrush(self._color)
         painter.drawEllipse(rect)
 
@@ -610,8 +617,8 @@ class ColorRow(QFrame):
             "copy",
             size=32,
             icon_size=16,
-            color=theme.TEXT_MUTED,
-            hover_color=theme.TEXT,
+            color="text_muted",
+            hover_color="text",
         )
         self.copy_button.setToolTip(f"Copy {value}")
         self.copy_button.setAccessibleName("Copy color")
@@ -624,8 +631,8 @@ class ColorRow(QFrame):
             "pencil",
             size=32,
             icon_size=16,
-            color=theme.TEXT_MUTED,
-            hover_color=theme.TEXT,
+            color="text_muted",
+            hover_color="text",
         )
         self.edit_button.setToolTip("Edit color")
         self.edit_button.setAccessibleName("Edit color")
@@ -648,9 +655,9 @@ class ColorRow(QFrame):
             "trash",
             size=32,
             icon_size=16,
-            color=theme.DANGER,
-            hover_color=theme.DANGER,
-            hover_background=theme.DANGER_BG,
+            color="danger",
+            hover_color="danger",
+            hover_background="danger_bg",
         )
         self.delete_button.setToolTip("Delete color")
         self.delete_button.setAccessibleName("Delete color")
@@ -962,7 +969,7 @@ class _ComboItemDelegate(QStyledItemDelegate):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(theme.SURFACE_ACTIVE))
             painter.drawRoundedRect(QRectF(option.rect).adjusted(5, 1, -5, -1), 8, 8)
-        painter.setPen(QColor("#FFFFFF") if hovered else QColor(theme.TEXT))
+        painter.setPen(QColor(theme.ACCENT_TEXT) if hovered else QColor(theme.TEXT))
         text_rect = option.rect.adjusted(16, 0, -16, 0)
         painter.drawText(
             text_rect,
@@ -1060,11 +1067,11 @@ class Toast(QFrame):
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(16, 0, 8, 0)
         self._layout.setSpacing(12)
-        self._icon = IconButton("check", size=24, icon_size=15, color=theme.SUCCESS)
+        self._icon = IconButton("check", size=24, icon_size=15, color="success")
         self._icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._layout.addWidget(self._icon)
         self._label = QLabel()
-        self._label.setStyleSheet("font-size: 14px; color: #F2F2F2;")
+        self._label.setObjectName("ToastLabel")
         self._layout.addWidget(self._label)
         self._action_button = QPushButton("Undo")
         self._action_button.setObjectName("ToastAction")
@@ -1088,9 +1095,8 @@ class Toast(QFrame):
         self._label.setText(message)
         self._action = action
         self._icon.kind = kind
-        icon_color = QColor(theme.DANGER if kind == "error" else theme.SUCCESS)
-        self._icon.color = icon_color
-        self._icon.hover_color = icon_color
+        self._icon.color = "danger" if kind == "error" else "success"
+        self._icon.hover_color = self._icon.color
         self._icon.update()
         self._action_button.setVisible(bool(action_label and action))
         if action_label:
@@ -1136,7 +1142,7 @@ class UpdateBanner(QFrame):
         layout.setContentsMargins(16, 0, 8, 0)
         layout.setSpacing(10)
 
-        icon = IconButton("external", size=26, icon_size=15, color=theme.ACCENT)
+        icon = IconButton("external", size=26, icon_size=15, color="accent")
         icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(icon)
 
@@ -1153,7 +1159,7 @@ class UpdateBanner(QFrame):
         layout.addWidget(self.download_button)
 
         self.dismiss_button = IconButton(
-            "close", size=30, icon_size=14, color=theme.TEXT_DIM
+            "close", size=30, icon_size=14, color="text_dim"
         )
         self.dismiss_button.setToolTip("Dismiss this update")
         self.dismiss_button.setAccessibleName("Dismiss update")
@@ -1189,7 +1195,7 @@ class ColorPreview(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        painter.setPen(QPen(QColor(255, 255, 255, 38), 1.2))
+        painter.setPen(QPen(QColor(theme.PREVIEW_BORDER), 1.2))
         painter.setBrush(self._color)
         painter.drawRoundedRect(rect, 22, 22)
 
@@ -1204,21 +1210,29 @@ class ContrastPill(QFrame):
         layout.setContentsMargins(12, 0, 12, 0)
         layout.setSpacing(8)
         self._label = QLabel()
-        self._label.setStyleSheet("font-size: 12px; color: #D8D8D8;")
+        self._label.setObjectName("ContrastLabel")
         self._grade = QLabel()
-        self._grade.setStyleSheet("font-size: 12px; font-weight: 600; color: #3DD68C;")
+        self._grade.setObjectName("ContrastGrade")
+        self._grade_key = ""
         layout.addWidget(self._label)
         layout.addWidget(self._grade)
 
-    def set_values(self, label: str, ratio: float, grade: str) -> None:
-        self._label.setText(label)
-        self._grade.setText(f"{grade}  {ratio:.1f}:1")
-        if grade == "Fail":
+    def refresh_theme(self) -> None:
+        self._apply_grade_style()
+
+    def _apply_grade_style(self) -> None:
+        if self._grade_key == "Fail":
             color = theme.DANGER
-        elif grade == "AA Large":
+        elif self._grade_key == "AA Large":
             color = theme.WARNING
         else:
             color = theme.SUCCESS
         self._grade.setStyleSheet(
             f"font-size: 12px; font-weight: 600; color: {color};"
         )
+
+    def set_values(self, label: str, ratio: float, grade: str) -> None:
+        self._label.setText(label)
+        self._grade.setText(f"{grade}  {ratio:.1f}:1")
+        self._grade_key = grade
+        self._apply_grade_style()

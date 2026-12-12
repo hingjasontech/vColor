@@ -130,6 +130,9 @@ class MainWindow(QMainWindow):
         self.settings_page.showHexHashChanged.connect(
             self._settings_hex_hash_changed
         )
+        self.settings_page.themeModeChanged.connect(
+            self._settings_theme_mode_changed
+        )
         self.settings_page.systemAccentChanged.connect(
             self._settings_system_accent_changed
         )
@@ -383,8 +386,14 @@ class MainWindow(QMainWindow):
     def bootstrap(self) -> None:
         if self._loaded:
             return
+        self.load_data(self.store.load())
+
+    def load_data(self, data: AppData) -> None:
+        """Load data and apply its theme before the window is first shown."""
+        if self._loaded:
+            return
         self._loaded = True
-        self.set_data(self.store.load())
+        self.set_data(data)
         self._schedule_update_check()
 
     # ---------------------------------------------------------------- pages
@@ -399,6 +408,7 @@ class MainWindow(QMainWindow):
             show_hex_hash=self.data.show_hex_hash,
             use_system_accent=self.data.use_system_accent,
             accent_color=self.accent_color,
+            theme_mode=self.data.theme_mode,
             update_check=self.data.update_check,
             version=self.version,
         )
@@ -633,13 +643,22 @@ class MainWindow(QMainWindow):
         self.data.ensure_active_project()
         self._apply_display_format(self.data.display_format)
         self.settings_page.set_show_hex_hash(self.data.show_hex_hash)
+        self.settings_page.set_theme_mode(self.data.theme_mode)
         self.settings_page.set_update_check(self.data.update_check)
         self.settings_page.set_version(self.version)
+        self._apply_theme()
         self._apply_accent()
         self._populate_projects()
         self._render_project()
         self._install_shortcuts()
         self._position_floating_widgets()
+
+    def _apply_theme(self) -> None:
+        app = QApplication.instance()
+        if app is None:
+            theme.set_mode(self.data.theme_mode)
+        else:
+            theme.apply(app, self.data.theme_mode)
 
     def _apply_accent(self) -> None:
         value = (
@@ -691,8 +710,8 @@ class MainWindow(QMainWindow):
 
         if not self.data.projects:
             empty = QLabel("No projects yet")
+            empty.setObjectName("SidebarEmpty")
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty.setStyleSheet(f"color: {theme.TEXT_DIM}; font-size: 13px; padding: 16px;")
             self.project_list_layout.addWidget(empty)
 
         self.export_button.setEnabled(
@@ -836,6 +855,13 @@ class MainWindow(QMainWindow):
         self._persist(silent=True)
         if self.active_project is not None:
             self._render_project()
+
+    def _settings_theme_mode_changed(self, mode: str) -> None:
+        if self.data.theme_mode == mode:
+            return
+        self.data.theme_mode = mode
+        self._persist(silent=True)
+        self._apply_theme()
 
     def _settings_system_accent_changed(self, enabled: bool) -> None:
         if self.data.use_system_accent == enabled:

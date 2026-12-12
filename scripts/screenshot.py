@@ -2,14 +2,16 @@
 
 Run from the repository root:
 
-    uv run python scripts/screenshot.py
+    uv run python scripts/screenshot.py               # docs/screenshot.png (dark)
+    uv run python scripts/screenshot.py --theme light # docs/screenshot-light.png
 
 The script uses Qt's offscreen platform, so it works without opening a window.
-Regenerate ``docs/screenshot.png`` whenever the interface changes.
+Regenerate the screenshots whenever the interface changes.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 from pathlib import Path
 
@@ -18,13 +20,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtGui import QFont, QFontDatabase  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from vcolor import theme  # noqa: E402
+from vcolor import __version__, theme  # noqa: E402
 from vcolor.color_utils import DEFAULT_ACCENT  # noqa: E402
 from vcolor.main_window import MainWindow  # noqa: E402
 from vcolor.models import AppData, ColorEntry, PaletteStore, Project  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "docs" / "screenshot.png"
 WIDTH = 1920
 HEIGHT = 1080
 
@@ -40,7 +41,7 @@ COLORS = [
 ]
 
 
-def build_data() -> AppData:
+def build_data(mode: str) -> AppData:
     website = Project(
         name="Website",
         colors=[ColorEntry(name=name, hex=hex_value) for name, hex_value in COLORS],
@@ -51,7 +52,7 @@ def build_data() -> AppData:
         colors=[ColorEntry(name=name, hex=hex_value) for name, hex_value in COLORS[:4]],
     )
     brand = Project(
-        name="Brand",
+        name="Brand system",
         colors=[ColorEntry(name="Accent", hex=DEFAULT_ACCENT)],
     )
     return AppData(
@@ -59,6 +60,7 @@ def build_data() -> AppData:
         active_project_id=website.id,
         use_system_accent=False,
         accent_color=DEFAULT_ACCENT,
+        theme_mode=mode,
     )
 
 
@@ -77,27 +79,48 @@ def load_font(app: QApplication) -> str:
     return family
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Render a vColor screenshot.")
+    parser.add_argument(
+        "--theme",
+        choices=("light", "dark"),
+        default="dark",
+        help="Theme to render (default: dark).",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Output PNG path (default: docs/screenshot.png or screenshot-light.png).",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
     import tempfile
+
+    args = build_parser().parse_args(argv)
+    output = args.output or (
+        ROOT / "docs" / f"screenshot{'-light' if args.theme == 'light' else ''}.png"
+    )
 
     app = QApplication([])
     app.setStyle("Fusion")
-    family = load_font(app)
-    app.setStyleSheet(theme.build_stylesheet(family))
+    load_font(app)
+    theme.apply(app, args.theme)
 
     with tempfile.TemporaryDirectory() as directory:
         store = PaletteStore(Path(directory) / "palettes.json")
-        window = MainWindow(store)
+        window = MainWindow(store, __version__)
         window._loaded = True
-        window.set_data(build_data())
+        window.set_data(build_data(args.theme))
         window.resize(WIDTH, HEIGHT)
         window.show()
         app.processEvents()
 
-    if not window.grab().save(str(OUTPUT)):
-        raise SystemExit(f"Could not write {OUTPUT}")
+    if not window.grab().save(str(output)):
+        raise SystemExit(f"Could not write {output}")
     window.close()
-    print(f"Wrote {OUTPUT.relative_to(ROOT)}")
+    print(f"Wrote {output.relative_to(ROOT)}")
     return 0
 
 

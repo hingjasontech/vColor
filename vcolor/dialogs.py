@@ -249,9 +249,9 @@ class ColorDialog(QDialog):
             grid.setColumnStretch(1, 1)
             for row, label in enumerate(("RGB", "HSL", "OKLCH", "Display P3")):
                 key_label = QLabel(label)
-                key_label.setStyleSheet("font-size: 13px; color: #858585;")
+                key_label.setObjectName("ConversionKey")
                 value_label = QLabel()
-                value_label.setStyleSheet("font-size: 13px; color: #D2D2D2;")
+                value_label.setObjectName("ConversionValue")
                 value_label.setTextInteractionFlags(
                     Qt.TextInteractionFlag.TextSelectableByMouse
                 )

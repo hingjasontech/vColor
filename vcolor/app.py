@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPalette
+from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import QApplication
 
 from . import __version__, theme
@@ -18,30 +18,6 @@ from .models import PaletteStore, default_data_dir
 
 def _resource_path(*parts: str) -> Path:
     return Path(__file__).resolve().parent.joinpath("resources", *parts)
-
-
-def _apply_dark_palette(app: QApplication) -> None:
-    palette = QPalette()
-    palette.setColor(QPalette.ColorRole.Window, QColor(theme.APP_BG))
-    palette.setColor(QPalette.ColorRole.WindowText, QColor(theme.TEXT))
-    palette.setColor(QPalette.ColorRole.Base, QColor(theme.SURFACE_INPUT))
-    palette.setColor(QPalette.ColorRole.AlternateBase, QColor(theme.SURFACE))
-    palette.setColor(QPalette.ColorRole.ToolTipBase, QColor("#111111"))
-    palette.setColor(QPalette.ColorRole.ToolTipText, QColor(theme.TEXT))
-    palette.setColor(QPalette.ColorRole.Text, QColor(theme.TEXT))
-    palette.setColor(QPalette.ColorRole.Button, QColor(theme.SURFACE))
-    palette.setColor(QPalette.ColorRole.ButtonText, QColor(theme.TEXT))
-    palette.setColor(QPalette.ColorRole.BrightText, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorRole.Link, QColor(theme.ACCENT))
-    palette.setColor(QPalette.ColorRole.Highlight, QColor(theme.ACCENT))
-    palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#FFFFFF"))
-    palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor(theme.TEXT_DIM))
-    palette.setColor(
-        QPalette.ColorGroup.Disabled,
-        QPalette.ColorRole.ButtonText,
-        QColor(theme.TEXT_DIM),
-    )
-    app.setPalette(palette)
 
 
 def _load_font(app: QApplication) -> str:
@@ -96,21 +72,25 @@ def main(argv: list[str] | None = None) -> int:
     QApplication.setOrganizationName("vColor")
     app = QApplication([sys.argv[0]])
     app.setStyle("Fusion")
-    _apply_dark_palette(app)
-    family = _load_font(app)
-    app.setStyleSheet(theme.build_stylesheet(family))
+    _load_font(app)
+
+    data_dir = args.data_dir or default_data_dir()
+    store = PaletteStore(data_dir / "palettes.json")
+    data = store.load()
+    # Apply the saved theme before the first paint so the window never flashes
+    # the wrong color scheme.
+    theme.apply(app, data.theme_mode)
+    theme.watch_system(app)
 
     icon_path = _resource_path("icon.png")
     if icon_path.exists():
         app.setWindowIcon(QIcon(str(icon_path)))
 
-    data_dir = args.data_dir or default_data_dir()
-    store = PaletteStore(data_dir / "palettes.json")
     window = MainWindow(store, __version__, check_updates=not args.no_update_check)
+    window.load_data(data)
     if icon_path.exists():
         window.setWindowIcon(QIcon(str(icon_path)))
     window.show()
-    QTimer.singleShot(0, window.bootstrap)
 
     if args.benchmark_startup:
         def finish_benchmark() -> None:

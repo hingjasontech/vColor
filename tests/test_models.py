@@ -102,6 +102,21 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(restored.use_system_accent)
         self.assertEqual(restored.accent_color, "#3584e4")
 
+    def test_theme_mode_defaults_to_system(self) -> None:
+        data = AppData()
+        self.assertEqual(data.theme_mode, "system")
+        self.assertEqual(AppData.from_dict({"projects": []}).theme_mode, "system")
+
+    def test_theme_mode_round_trip(self) -> None:
+        for mode in ("light", "dark", "system"):
+            data = AppData(theme_mode=mode)
+            restored = AppData.from_dict(json.loads(json.dumps(data.to_dict())))
+            self.assertEqual(restored.theme_mode, mode)
+
+    def test_malformed_theme_mode_is_sanitized(self) -> None:
+        restored = AppData.from_dict({"projects": [], "theme_mode": "sepia"})
+        self.assertEqual(restored.theme_mode, "system")
+
     def test_update_settings_round_trip(self) -> None:
         data = AppData(
             update_check=False,

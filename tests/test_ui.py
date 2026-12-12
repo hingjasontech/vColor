@@ -796,6 +796,23 @@ class WindowSmokeTests(unittest.TestCase):
         self.assertFalse(self.window.data.update_check)
         self.assertFalse(PaletteStore(self.path).load().update_check)
 
+    def test_theme_setting_switches_and_persists(self) -> None:
+        self.window.show_settings_page()
+        combo = self.window.settings_page.theme_combo
+        self.assertEqual(combo.currentText(), "System")
+
+        combo.setCurrentText("Light")
+        self.app.processEvents()
+        self.assertEqual(self.window.data.theme_mode, "light")
+        self.assertFalse(theme.is_dark())
+        self.assertEqual(PaletteStore(self.path).load().theme_mode, "light")
+
+        combo.setCurrentText("Dark")
+        self.app.processEvents()
+        self.assertEqual(self.window.data.theme_mode, "dark")
+        self.assertTrue(theme.is_dark())
+        self.assertEqual(PaletteStore(self.path).load().theme_mode, "dark")
+
     def test_accent_follows_the_system_by_default(self) -> None:
         from unittest.mock import patch
 

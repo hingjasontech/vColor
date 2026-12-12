@@ -16,6 +16,8 @@
 - Format selector updates the values shown and copied in the list, and remembers
   your choice between sessions.
 - Optional HEX display and copy without the leading `#`.
+- Complete light and dark themes, plus a System mode that follows your operating
+  system appearance.
 - Accent color that follows your operating system by default, with a custom
   color picker in Settings.
 - Automatic saving with atomic JSON writes — no Save button needed.
@@ -34,8 +36,8 @@
 - Native file dialogs and native color picker on each platform.
 - Automatic update checks against GitHub Releases, with a download banner when
   a newer version exists.
-- A Settings page for accent color, color format, HEX prefix, updates, and the
-  project's GitHub source.
+- A Settings page for theme, accent color, color format, HEX prefix, updates, and
+  the project's GitHub source.
 
 ## Installing
 
@@ -67,10 +69,10 @@ page. To opt out, set `"update_check": false` in `palettes.json`.
 
 ## Settings
 
-Click **Settings** at the bottom of the sidebar to change the accent color, the
-color format, whether HEX values show a leading `#`, keyboard shortcuts,
-automatic update checks, or to check for updates now. Click the back arrow to
-return to your projects.
+Click **Settings** at the bottom of the sidebar to change the theme and accent
+color, the color format, whether HEX values show a leading `#`, keyboard
+shortcuts, automatic update checks, or to check for updates now. Click the back
+arrow to return to your projects.
 
 Under **Keyboard**, select **Keyboard shortcuts** to view and change every
 shortcut. Select a row, press the new key combination, and choose **Set**.
@@ -78,12 +80,15 @@ shortcut. Select a row, press the new key combination, and choose **Set**.
 the dialog to disable a shortcut, or **Esc** to cancel. Changes are saved
 automatically.
 
-Under **Appearance**, vColor follows your operating system's accent color by
-default. Turn off **Follow system accent color**, or click the color swatch, to
-pick a custom accent. When the active accent is not the default, a reset button
-appears to the left of the swatch; it restores the default GNOME blue and turns
-off system following. If the system color cannot be detected, vColor uses
-`#3584e4`.
+Under **Appearance**, set **Theme** to **System**, **Light**, or **Dark**.
+System is the default and switches automatically when your operating system
+changes appearance. The choice is saved between sessions.
+
+vColor follows your operating system's accent color by default. Turn off
+**Follow system accent color**, or click the color swatch, to pick a custom
+accent. When the active accent is not the default, a reset button appears to the
+left of the swatch; it restores the default GNOME blue and turns off system
+following. If the system color cannot be detected, vColor uses `#3584e4`.
 
 Under **About**, **Open GitHub** opens
 [the vColor source code](https://github.com/hingjasontech/vColor).

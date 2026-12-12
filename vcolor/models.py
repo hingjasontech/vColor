@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .color_utils import DEFAULT_ACCENT, DISPLAY_FORMATS, ColorError, normalize_hex
+from .theme import DEFAULT_THEME_MODE, THEME_MODES
 
 DATA_VERSION = 1
 
@@ -112,6 +113,7 @@ class AppData:
     show_hex_hash: bool = True
     use_system_accent: bool = True
     accent_color: str = DEFAULT_ACCENT
+    theme_mode: str = DEFAULT_THEME_MODE
     update_check: bool = True
     last_update_check: str | None = None
     skipped_version: str | None = None
@@ -147,6 +149,7 @@ class AppData:
             "show_hex_hash": self.show_hex_hash,
             "use_system_accent": self.use_system_accent,
             "accent_color": self.accent_color,
+            "theme_mode": self.theme_mode,
             "update_check": self.update_check,
             "last_update_check": self.last_update_check,
             "skipped_version": self.skipped_version,
@@ -181,6 +184,9 @@ class AppData:
             )
         except (ColorError, TypeError):
             accent_color = DEFAULT_ACCENT
+        theme_mode = str(raw.get("theme_mode") or DEFAULT_THEME_MODE).strip().lower()
+        if theme_mode not in THEME_MODES:
+            theme_mode = DEFAULT_THEME_MODE
         last_check = raw.get("last_update_check")
         skipped = raw.get("skipped_version")
         shortcuts = raw.get("shortcuts")
@@ -198,6 +204,7 @@ class AppData:
             show_hex_hash=show_hex_hash,
             use_system_accent=use_system_accent,
             accent_color=accent_color,
+            theme_mode=theme_mode,
             update_check=update_check,
             last_update_check=str(last_check) if last_check else None,
             skipped_version=str(skipped) if skipped else None,
