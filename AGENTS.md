@@ -1,4 +1,4 @@
-﻿# AGENTS.md
+# AGENTS.md
 
 vColor is a PySide6/Qt Widgets desktop color project manager for Linux, macOS,
 and Windows. It deliberately ships **no theme catalog**. This file covers both
@@ -29,11 +29,8 @@ uv run python -m vcolor    # equivalent entry point
   so prefer a single test or module while iterating. Ruff is configured in
   `pyproject.toml` (line length 100) but is not a project dependency; CI runs
   tests then builds, so do not invent lint/typecheck steps.
-- After any UI change, regenerate the README image and website gallery:
-  `uv run python scripts/screenshot.py` (writes `docs/screenshot.png` offscreen) and
-  `uv run python scripts/gallery.py` (updates `docs/gallery/{light,dark}/` and mirrors
-  into `../vColor-website/public/assets/gallery/` when present; CI also syncs to
-  `hingjasontech/vColor-website` on pushes to `main`).
+- After any UI change, regenerate the README image:
+  `uv run python scripts/screenshot.py` (writes `docs/screenshot.png` offscreen).
 - Build and package:
   ```powershell
   uv run python scripts/build.py      # runs tests unless --skip-tests
