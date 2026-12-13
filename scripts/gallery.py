@@ -1,4 +1,4 @@
-"""Render the theme-aware screenshot gallery used by the website.
+﻿"""Render the theme-aware screenshot gallery used by the website.
 
 Run from the repository root:
 
@@ -6,12 +6,16 @@ Run from the repository root:
 
 The script uses Qt's offscreen platform. It writes light and dark captures for
 the main window, settings, color editor, and shortcuts pages to
-``docs/gallery/{light,dark}/``.
+``docs/gallery/{light,dark}/``. If the sibling ``../vColor-website`` repo is
+present (or ``--website-dir`` is provided), it mirrors the rendered PNGs into
+``public/assets/gallery/`` automatically.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -28,6 +32,7 @@ from vcolor.models import AppData, ColorEntry, PaletteStore, Project  # noqa: E4
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs" / "gallery"
+DEFAULT_WEBSITE_GALLERY = ROOT.parent / "vColor-website" / "public" / "assets" / "gallery"
 WIDTH = 1600
 HEIGHT = 1000
 
@@ -134,12 +139,45 @@ def render_theme(app: QApplication, mode: str) -> None:
     print(f"Wrote {destination.relative_to(ROOT)}")
 
 
-def main() -> int:
+def sync_to_website(target: Path) -> None:
+    for mode in ("light", "dark"):
+        src_dir = OUTPUT / mode
+        dst_dir = target / mode
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        for png in sorted(src_dir.glob("*.png")):
+            shutil.copy2(png, dst_dir / png.name)
+    print(f"Synced gallery to {target}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Render vColor website gallery screenshots.")
+    parser.add_argument(
+        "--website-dir",
+        type=Path,
+        help="Optional path to vColor-website/public/assets/gallery to mirror PNGs into.",
+    )
+    parser.add_argument(
+        "--no-sync",
+        action="store_true",
+        help="Skip mirroring screenshots into the sibling ../vColor-website repo.",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     app = QApplication([])
     app.setStyle("Fusion")
     load_font(app)
     for mode in ("light", "dark"):
         render_theme(app, mode)
+
+    if not args.no_sync:
+        target = args.website_dir or (
+            DEFAULT_WEBSITE_GALLERY if DEFAULT_WEBSITE_GALLERY.parent.exists() else None
+        )
+        if target is not None:
+            sync_to_website(target)
     return 0
 
 
